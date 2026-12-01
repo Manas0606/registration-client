@@ -10,14 +10,13 @@ on:
 
 permissions:
   contents: read
-  packages: write
   
 jobs:
   
   build_client:
     runs-on: ubuntu-latest
     env:
-      NAMESPACE: ${{ secrets.dev_namespace_docker_hub }}
+      NAMESPACE: ${{ secrets.DEV_NAMESPACE_DOCKER_HUB }}
       SERVICE_NAME: registration-client
       SERVICE_LOCATION: registration
 
@@ -82,25 +81,19 @@ jobs:
         cd "./${{env.SERVICE_LOCATION}}"
         docker build . --file Dockerfile --tag ${{ env.SERVICE_NAME }}
 
-    - name: Publish image
+    - name: Publish image to Docker Hub
       env:
-        DOCKERHUB_USER: ${{ secrets.actor_docker_hub }}
-        DOCKERHUB_TOKEN: ${{ secrets.release_docker_hub }}
-        GHCR_TOKEN: ${{ github.token }}
-        GHCR_USER: ${{ github.actor }}
-        GHCR_OWNER: ${{ github.repository_owner }}
+        DOCKERHUB_USER: ${{ secrets.ACTOR_DOCKER_HUB }}
+        DOCKERHUB_TOKEN: ${{ secrets.RELEASE_DOCKER_HUB }}
       shell: bash
       run: |
         set -euo pipefail
-        if [[ -n "$NAMESPACE" && -n "$DOCKERHUB_USER" && -n "$DOCKERHUB_TOKEN" ]]; then
-          printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
-          IMAGE_ID="${NAMESPACE,,}/$SERVICE_NAME"
-        else
-          echo 'Docker Hub credentials missing; publishing to GitHub Container Registry instead.'
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-          IMAGE_ID="ghcr.io/${GHCR_OWNER,,}/$SERVICE_NAME"
+        if [[ -z "$NAMESPACE" || -z "$DOCKERHUB_USER" || -z "$DOCKERHUB_TOKEN" ]]; then
+          echo '::error::Configure DEV_NAMESPACE_DOCKER_HUB, ACTOR_DOCKER_HUB and RELEASE_DOCKER_HUB repository secrets.'
+          exit 1
         fi
-        IMAGE="$IMAGE_ID:$BRANCH_NAME"
+        printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
+        IMAGE="${NAMESPACE,,}/$SERVICE_NAME:$BRANCH_NAME"
         docker tag "$SERVICE_NAME" "$IMAGE"
         docker push "$IMAGE"
-        printf 'Published image: `%s`\n' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
+        printf 'Published Docker Hub image: `%s`\n' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
