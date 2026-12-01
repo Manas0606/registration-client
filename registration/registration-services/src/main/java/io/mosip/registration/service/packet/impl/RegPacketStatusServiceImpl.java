@@ -368,20 +368,45 @@ public class RegPacketStatusServiceImpl extends BaseService implements RegPacket
 	}
 
 	private void delete(Registration registration) {
+		// A server status alone does not prove that this client uploaded its local file.
+		// In particular, remapping must not discard a packet waiting to be sent.
+		if (!RegistrationClientStatusCode.UPLOADED_SUCCESSFULLY.getCode()
+				.equalsIgnoreCase(registration.getClientStatusCode())
+				|| !RegistrationClientStatusCode.UPLOAD_SUCCESS_STATUS.getCode()
+						.equalsIgnoreCase(registration.getFileUploadStatus())) {
+			LOGGER.warn("Keeping packet {} because upload has not succeeded", registration.getPacketId());
+			return;
+		}
+
 		String ackPath = registration.getAckFilename();
+		if (ackPath == null || !ackPath.endsWith("_Ack.html")) {
+			LOGGER.error("Keeping packet {} because its acknowledgement path is invalid", registration.getPacketId());
+			return;
+		}
 		File ackFile = FileUtils.getFile(ackPath);
 		String zipPath = ackPath.replace("_Ack.html", RegistrationConstants.ZIP_FILE_EXTENSION);
 		File zipFile = FileUtils.getFile(zipPath);
 
-		if (zipFile.exists()) {
-			try {
-				Files.delete(ackFile.toPath());
-				Files.delete(zipFile.toPath());
-			} catch (IOException e) {
-				LOGGER.error(e.getMessage(), e);
-			}
+		if (!zipFile.isFile()) {
+			LOGGER.error("Keeping registration {} because its packet file is missing", registration.getPacketId());
+			return;
 		}
-		/* Delete row from DB */
+		try {
+			PacketFileProtection.setReadOnly(zipFile.toPath(), false);
+			Files.deleteIfExists(ackFile.toPath());
+			Files.delete(zipFile.toPath());
+		} catch (IOException e) {
+			if (zipFile.isFile()) {
+				try {
+					PacketFileProtection.setReadOnly(zipFile.toPath(), true);
+				} catch (IOException protectionError) {
+					LOGGER.error("Could not restore packet protection", protectionError);
+				}
+			}
+			LOGGER.error("Keeping registration because packet deletion failed", e);
+			return;
+		}
+		/* Delete the DB row only after the packet was actually removed. */
 		regPacketStatusDAO.delete(registration);
 	}
 
