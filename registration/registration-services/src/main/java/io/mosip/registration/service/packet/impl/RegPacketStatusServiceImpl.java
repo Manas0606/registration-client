@@ -392,13 +392,13 @@ public class RegPacketStatusServiceImpl extends BaseService implements RegPacket
 			return;
 		}
 		try {
-			PacketFileProtection.setReadOnly(zipFile.toPath(), false);
+			PacketFileProtection.setProtected(zipFile.toPath(), false);
 			Files.deleteIfExists(ackFile.toPath());
 			Files.delete(zipFile.toPath());
 		} catch (IOException e) {
 			if (zipFile.isFile()) {
 				try {
-					PacketFileProtection.setReadOnly(zipFile.toPath(), true);
+					PacketFileProtection.setProtected(zipFile.toPath(), true);
 				} catch (IOException protectionError) {
 					LOGGER.error("Could not restore packet protection", protectionError);
 				}

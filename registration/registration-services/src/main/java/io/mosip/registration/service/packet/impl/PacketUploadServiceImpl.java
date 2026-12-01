@@ -25,6 +25,8 @@ import org.springframework.retry.support.RetryTemplate;
 import org.springframework.retry.support.RetryTemplateBuilder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.transaction.support.TransactionSynchronizationAdapter;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.google.common.annotations.VisibleForTesting;
 
@@ -220,10 +222,26 @@ public class PacketUploadServiceImpl extends BaseService implements PacketUpload
 		Registration updatedRegistration = registrationDAO.updateRegStatus(packetStatusDTO);
 		if (RegistrationClientStatusCode.UPLOAD_SUCCESS_STATUS.getCode()
 				.equalsIgnoreCase(packetStatusDTO.getUploadStatus())) {
-			try {
-				PacketFileProtection.setReadOnly(packet.toPath(), false);
-			} catch (IOException e) {
-				LOGGER.error("Uploaded packet could not be unlocked for deletion", e);
+			Runnable release = () -> {
+				try {
+					PacketFileProtection.setProtected(packet.toPath(), false);
+				} catch (IOException e) {
+					LOGGER.error("Uploaded packet could not be unlocked for deletion", e);
+				}
+			};
+			if (TransactionSynchronizationManager.isActualTransactionActive()) {
+				if (TransactionSynchronizationManager.isSynchronizationActive()) {
+					TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronizationAdapter() {
+						@Override
+						public void afterCommit() {
+							release.run();
+						}
+					});
+				} else {
+					LOGGER.error("Upload transaction has no synchronization; packet stays protected");
+				}
+			} else {
+				release.run();
 			}
 		}
 		return updatedRegistration;

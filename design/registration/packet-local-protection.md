@@ -3,18 +3,20 @@
 The registration client now keeps a packet and its registration record until
 the local upload has succeeded (`CLIENT_STATUS_CODE=PUSHED` and
 `FILE_UPLOAD_STATUS=S`). The deletion job also keeps the record if the packet
-cannot be removed. On Windows, newly created packet ZIPs receive the DOS
-read-only attribute. Once the upload response is recorded successfully, the
-client clears that attribute so the completed packet can be removed manually
-or by the deletion job. The attribute persists while the client is stopped and
-helps prevent accidental deletion in File Explorer before upload.
+cannot be removed. On Windows NTFS, completed packet ZIPs receive a file ACL
+that denies deletion, and the packet directory denies `DELETE_CHILD` so its
+permissions cannot bypass the file ACL. A read-only attribute is also set.
+These settings persist while the client is stopped. Once upload success is
+committed, the client removes its file ACL entry and read-only attribute so
+the completed packet can be removed manually or by the deletion job. On
+startup, the client reconciles existing ZIPs against recorded upload status.
 
 ## Required deployment boundary
 
-The read-only attribute is **not** access control. A user who can change that
-attribute, an administrator, or a user who can write to the packet directory
-can still remove a packet while the client is stopped. On Linux, read-only
-file permissions do not prevent deletion from a writable parent directory.
+The client-managed ACL blocks normal deletion, including a force delete, but
+the file owner or an administrator can change that ACL and then delete the
+packet. It is therefore **not** a security boundary against the OS account
+running the desktop client. On Linux this Windows ACL feature is not applied.
 No Java lock held by the client can protect files after the process exits.
 
 To enforce protection against ordinary workstation users, run packet creation,
@@ -35,5 +37,6 @@ cannot enforce that boundary against someone controlling its OS account.
 
 ## Upgrade note
 
-Existing packet ZIPs are not retroactively marked read-only. Apply the
-directory ACL before deployment and inventory existing unuploaded packets.
+At startup, existing ZIPs without a confirmed upload are protected. The
+client must be run from the configured packet store on an NTFS volume. Verify
+that the packet store and database refer to the same client installation.

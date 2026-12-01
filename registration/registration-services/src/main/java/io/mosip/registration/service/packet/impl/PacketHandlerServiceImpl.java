@@ -228,9 +228,9 @@ public class PacketHandlerServiceImpl extends BaseService implements PacketHandl
 			}
 
 			LOGGER.info("Saving registration info in DB and on disk.");
-			registrationDAO.save(baseLocation + SLASH + packetManagerAccount + SLASH + registrationDTO.getPacketId(), registrationDTO);
-			PacketFileProtection.setReadOnly(Paths.get(baseLocation, packetManagerAccount,
+			PacketFileProtection.setProtected(Paths.get(baseLocation, packetManagerAccount,
 					registrationDTO.getPacketId() + RegistrationConstants.ZIP_FILE_EXTENSION), true);
+			registrationDAO.save(baseLocation + SLASH + packetManagerAccount + SLASH + registrationDTO.getPacketId(), registrationDTO);
 
 			globalParamService.update(RegistrationConstants.AUDIT_TIMESTAMP, DateUtils.getUTCCurrentDateTime().toString());
 
