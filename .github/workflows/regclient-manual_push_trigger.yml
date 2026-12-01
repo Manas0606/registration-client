@@ -1,13 +1,23 @@
 name: Manual push trigger
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dst-dev-new-1.2.0.2
+    paths:
+      - '.github/workflows/regclient-manual_push_trigger.yml'
+
+permissions:
+  contents: read
+  packages: write
   
 jobs:
   
   build_client:
     runs-on: ubuntu-latest
     env:
-      NAMESPACE: ${{ secrets. dev_namespace_docker_hub }}
+      NAMESPACE: ${{ secrets.dev_namespace_docker_hub }}
       SERVICE_NAME: registration-client
       SERVICE_LOCATION: registration
 
@@ -72,18 +82,25 @@ jobs:
         cd "./${{env.SERVICE_LOCATION}}"
         docker build . --file Dockerfile --tag ${{ env.SERVICE_NAME }}
 
-    - name: Log into registry
-      run: echo "${{ secrets.release_docker_hub }}" | docker login -u ${{ secrets.actor_docker_hub }} --password-stdin
-
-    - name: Push image
+    - name: Publish image
+      env:
+        DOCKERHUB_USER: ${{ secrets.actor_docker_hub }}
+        DOCKERHUB_TOKEN: ${{ secrets.release_docker_hub }}
+        GHCR_TOKEN: ${{ github.token }}
+        GHCR_USER: ${{ github.actor }}
+        GHCR_OWNER: ${{ github.repository_owner }}
+      shell: bash
       run: |
-        IMAGE_ID=$NAMESPACE/$SERVICE_NAME
-
-        # Change all uppercase to lowercase
-        IMAGE_ID=$(echo $IMAGE_ID | tr '[A-Z]' '[a-z]')
-        echo "push version ${{steps.getPomVersion.outputs.info}}"
-        VERSION=$BRANCH_NAME
-        echo IMAGE_ID=$IMAGE_ID
-        echo VERSION=$VERSION
-        docker tag $SERVICE_NAME $IMAGE_ID:$VERSION
-        docker push $IMAGE_ID:$VERSION
+        set -euo pipefail
+        if [[ -n "$NAMESPACE" && -n "$DOCKERHUB_USER" && -n "$DOCKERHUB_TOKEN" ]]; then
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
+          IMAGE_ID="${NAMESPACE,,}/$SERVICE_NAME"
+        else
+          echo 'Docker Hub credentials missing; publishing to GitHub Container Registry instead.'
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          IMAGE_ID="ghcr.io/${GHCR_OWNER,,}/$SERVICE_NAME"
+        fi
+        IMAGE="$IMAGE_ID:$BRANCH_NAME"
+        docker tag "$SERVICE_NAME" "$IMAGE"
+        docker push "$IMAGE"
+        printf 'Published image: `%s`\n' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
