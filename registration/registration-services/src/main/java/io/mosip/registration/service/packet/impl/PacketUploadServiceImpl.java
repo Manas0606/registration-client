@@ -1,6 +1,7 @@
 package io.mosip.registration.service.packet.impl;
 
 import java.io.File;
+import java.io.IOException;
 import java.sql.Timestamp;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -215,8 +216,17 @@ public class PacketUploadServiceImpl extends BaseService implements PacketUpload
 		} catch (Throwable t) {
 			LOGGER.error("Error while pushing packets to the server", t);
 		} 
-		//Update status in registration table
-		return registrationDAO.updateRegStatus(packetStatusDTO);
+		// Persist upload success before making the local packet deletable.
+		Registration updatedRegistration = registrationDAO.updateRegStatus(packetStatusDTO);
+		if (RegistrationClientStatusCode.UPLOAD_SUCCESS_STATUS.getCode()
+				.equalsIgnoreCase(packetStatusDTO.getUploadStatus())) {
+			try {
+				PacketFileProtection.setReadOnly(packet.toPath(), false);
+			} catch (IOException e) {
+				LOGGER.error("Uploaded packet could not be unlocked for deletion", e);
+			}
+		}
+		return updatedRegistration;
 	}
 
 

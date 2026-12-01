@@ -4,9 +4,10 @@ The registration client now keeps a packet and its registration record until
 the local upload has succeeded (`CLIENT_STATUS_CODE=PUSHED` and
 `FILE_UPLOAD_STATUS=S`). The deletion job also keeps the record if the packet
 cannot be removed. On Windows, newly created packet ZIPs receive the DOS
-read-only attribute; the deletion job clears it only after checking upload
-success. This attribute persists when the client is stopped and helps prevent
-accidental deletion in File Explorer.
+read-only attribute. Once the upload response is recorded successfully, the
+client clears that attribute so the completed packet can be removed manually
+or by the deletion job. The attribute persists while the client is stopped and
+helps prevent accidental deletion in File Explorer before upload.
 
 ## Required deployment boundary
 
