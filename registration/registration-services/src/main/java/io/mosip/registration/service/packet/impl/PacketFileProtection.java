@@ -54,7 +54,7 @@ final class PacketFileProtection {
 		}
 		List<AclEntry> appliedDirectoryAcl = directoryView.getAcl();
 		if (appliedDirectoryAcl.isEmpty() || !parentRule.equals(appliedDirectoryAcl.get(0))) {
-			throw new IOException("Packet directory deletion rule was not applied");
+			throw new IOException("Packet directory deletion rule was not applied: " + appliedDirectoryAcl);
 		}
 
 		AclEntry fileRule = AclEntry.newBuilder().setType(AclEntryType.DENY)
