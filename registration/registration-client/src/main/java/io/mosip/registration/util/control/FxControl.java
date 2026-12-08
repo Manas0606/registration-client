@@ -159,12 +159,16 @@ public abstract class FxControl  {
 		try {
 			boolean isDisabled = requiredFieldValidator
 					.isFieldDisabled(uiFieldDTO, getRegistrationDTo());
-			// The schema field ID is not necessarily the ID of an input (for example,
-			// multilingual text fields append a language code). Disable the field's
-			// container so the expression applies to every control it contains.
-			disable(this.node, isDisabled);
-
 			Node fieldNode = getField(uiFieldDTO.getId());
+			if (fieldNode != null) {
+				// Keep the existing behavior for controls with a matching input ID.
+				disable(fieldNode, isDisabled);
+			} else if (uiFieldDTO.getDisabled() != null
+					&& "MVEL".equalsIgnoreCase(uiFieldDTO.getDisabled().getEngine())
+					&& uiFieldDTO.getDisabled().getExpr() != null) {
+				// Multilingual textboxes use language-suffixed IDs; disable their container.
+				disable(this.node, isDisabled);
+			}
 
 			if (isDisabled) {
 				if (fieldNode instanceof javafx.scene.control.ComboBox) {
