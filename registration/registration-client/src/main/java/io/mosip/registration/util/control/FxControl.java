@@ -159,25 +159,26 @@ public abstract class FxControl  {
 		try {
 			boolean isDisabled = requiredFieldValidator
 					.isFieldDisabled(uiFieldDTO, getRegistrationDTo());
+			// The schema field ID is not necessarily the ID of an input (for example,
+			// multilingual text fields append a language code). Disable the field's
+			// container so the expression applies to every control it contains.
+			disable(this.node, isDisabled);
 
 			Node fieldNode = getField(uiFieldDTO.getId());
 
-			if (fieldNode != null) {
+			if (isDisabled) {
+				if (fieldNode instanceof javafx.scene.control.ComboBox) {
+					javafx.scene.control.ComboBox<?> combo =
+							(javafx.scene.control.ComboBox<?>) fieldNode;
 
-				disable(fieldNode, isDisabled);
-
-				if (isDisabled) {
-
-					if (fieldNode instanceof javafx.scene.control.ComboBox) {
-						javafx.scene.control.ComboBox<?> combo =
-								(javafx.scene.control.ComboBox<?>) fieldNode;
-
-						combo.getSelectionModel().clearSelection();
-						combo.getStyleClass().remove("demographicComboboxFocused");
-					}
-					getRegistrationDTo().removeDemographicField(uiFieldDTO.getId());
-					getRegistrationDTo().SELECTED_CODES.remove(uiFieldDTO.getId() + "Code");
+					combo.getSelectionModel().clearSelection();
+					combo.getStyleClass().remove("demographicComboboxFocused");
 				}
+				if (this instanceof io.mosip.registration.util.control.impl.TextFieldFxControl) {
+					selectAndSet(null);
+				}
+				getRegistrationDTo().removeDemographicField(uiFieldDTO.getId());
+				getRegistrationDTo().SELECTED_CODES.remove(uiFieldDTO.getId() + "Code");
 			}
 
 		} catch (Exception e) {
@@ -233,9 +234,11 @@ public abstract class FxControl  {
 		if(!isFieldVisible(this.uiFieldDTO)) {
 			return true;
 		}
-
 		if (requiredFieldValidator == null) {
 			requiredFieldValidator = ClientApplication.getApplicationContext().getBean(RequiredFieldValidator.class);
+		}
+		if (requiredFieldValidator.isFieldDisabled(this.uiFieldDTO, getRegistrationDTo())) {
+			return true;
 		}
 
 		try {
